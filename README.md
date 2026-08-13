@@ -27,4 +27,4 @@ python -m http.server 8000
 # or just open matrix-pnl-calculator.html
 ```
 
-> Deploy tooling lives in `matrix-go-live.sh` / `serve-matrix.js` on the dev machine.
+> Single-file by design — the whole app is `matrix-pnl-calculator.html`.
