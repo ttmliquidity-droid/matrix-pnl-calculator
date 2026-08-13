@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matrix PnL Calculator — 5×5 / 10×10</title>
+<meta name="description" content="Adjustable matrix scheme calculator: sliders for matrix size, depth and monthly deposit, with live commission, grocery and PnL calculation.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+<style>
+  :root {
+    --bg: #0a0f1c;
+    --card: rgba(255, 255, 255, 0.045);
+    --card-2: rgba(255, 255, 255, 0.028);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-2: rgba(255, 255, 255, 0.14);
+    --text: #e7edf6;
+    --muted: #93a3b8;
+    --green: #34d399;
+    --green-dim: rgba(52, 211, 153, 0.14);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251, 191, 36, 0.14);
+    --teal: #2dd4bf;
+    --teal-dim: rgba(45, 212, 191, 0.14);
+    --violet: #a78bfa;
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, 0.14);
+    --radius: 18px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  /* ambient background glows */
+  .glow {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  }
+  .glow::before, .glow::after {
+    content: ''; position: absolute; border-radius: 50%; filter: blur(120px);
+  }
+  .glow::before {
+    width: 60vmax; height: 60vmax; left: -18vmax; top: -22vmax;
+    background: radial-gradient(circle, rgba(52, 211, 153, 0.13), transparent 65%);
+  }
+  .glow::after {
+    width: 55vmax; height: 55vmax; right: -16vmax; bottom: -20vmax;
+    background: radial-gradient(circle, rgba(167, 139, 250, 0.12), transparent 65%);
+  }
+
+  /* ---------- header ---------- */
+  header {
+    max-width: 1280px; margin: 0 auto; padding: 26px 24px 8px;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 18px; flex-wrap: wrap;
+  }
+  .brand h1 {
+    font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand h1 .emoji { font-size: 1.5rem; }
+  .brand p {
+    color: var(--muted); font-size: 0.88rem; margin-top: 4px;
+  }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    appearance: none; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--muted);
+    font: 600 0.8rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    letter-spacing: 0.02em;
+    padding: 10px 16px; border-radius: 12px; cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .chip:hover { border-color: var(--border-2); color: var(--text); transform: translateY(-1px); }
+  .chip.active {
+    background: var(--green-dim); border-color: rgba(52, 211, 153, 0.5); color: var(--green);
+  }
+  .chip.ghost:hover { border-color: var(--border-2); }
+  .verify {
+    display: none; width: 100%; margin-top: 12px;
+    font-size: 0.82rem; color: var(--green);
+    background: var(--green-dim);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 8px 14px; border-radius: 12px;
+  }
+  .verify.show { display: block; animation: fadeUp 0.3s ease; }
+
+  /* ---------- layout ---------- */
+  main {
+    max-width: 1280px; margin: 0 auto; padding: 18px 24px 40px;
+    display: grid; grid-template-columns: 380px 1fr; gap: 18px;
+    align-items: start;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    animation: fadeUp 0.5s ease both;
+  }
+  .card h2 {
+    font-size: 0.95rem; font-weight: 700; letter-spacing: 0.01em;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    margin-bottom: 16px;
+  }
+  .card h2 .sub { font-size: 0.72rem; font-weight: 500; color: var(--muted); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .controls { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 18px; }
+
+  /* ---------- sliders ---------- */
+  .ctrl { margin-bottom: 20px; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-head {
+    display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px;
+  }
+  .ctrl-head label { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+  .ctrl-head .value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700; font-size: 1.05rem;
+    background: var(--card-2); border: 1px solid var(--border);
+    padding: 3px 10px; border-radius: 9px; min-width: 74px; text-align: center;
+  }
+  .ctrl-head .value small { font-size: 0.68rem; color: var(--muted); font-weight: 600; margin-left: 3px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 26px; background: transparent; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--green), var(--teal));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--green);
+    margin-top: -7px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"]::-moz-range-track {
+    height: 6px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--green), var(--teal));
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; border: 3px solid var(--green);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  }
+  .ctrl-hint { font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
+
+  /* ---------- rate editor ---------- */
+  .toggle-row {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.8rem; color: var(--muted);
+    padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--card-2);
+    margin-bottom: 14px; cursor: pointer; user-select: none;
+  }
+  .toggle-row input { accent-color: var(--green); width: 16px; height: 16px; cursor: pointer; }
+  .toggle-row b { color: var(--text); font-weight: 600; }
+
+  .rate-table { width: 100%; border-collapse: collapse; }
+  .rate-table th {
+    text-align: left; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); font-weight: 600; padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .rate-table th:not(:first-child) { text-align: right; }
+  .rate-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+  .rate-table td.lvl { font-weight: 700; color: var(--violet); font-variant-numeric: tabular-nums; }
+  .rate-table input[type="number"].people-inp { width: 96px; }
+  .rate-table input.people-inp.custom {
+    border-color: rgba(167, 139, 250, 0.6);
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+  }
+  .rate-table input[type="number"] {
+    width: 88px; text-align: right; font-variant-numeric: tabular-nums;
+    background: var(--card-2); border: 1px solid var(--border);
+    color: var(--text); font-size: 0.85rem; font-weight: 600;
+    padding: 6px 8px; border-radius: 8px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .rate-table input[type="number"]:focus {
+    outline: none; border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
+  }
+  .rate-table input[data-k="comm"]:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.18); }
+  .rate-table input[data-k="groc"]:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18); }
+  .rate-table tr:last-child td { border-bottom: none; }
+  .rate-foot {
+    margin-top: 12px; font-size: 0.74rem; color: var(--muted); line-height: 1.55;
+  }
+  .rate-foot b { color: var(--text); }
+  .rate-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card-2); color: var(--muted);
+    font: 600 0.78rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    cursor: pointer; transition: all 0.18s ease;
+  }
+  .btn:hover { color: var(--text); border-color: var(--border-2); }
+
+  /* ---------- results ---------- */
+  .results { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+  .hero {
+    display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px;
+  }
+  .hero .pnl {
+    padding: 24px;
+    background: linear-gradient(135deg, var(--green-dim), var(--card-2));
+    border: 1px solid rgba(52, 211, 153, 0.4);
+  }
+  .hero .pnl.bad { border-color: rgba(248, 113, 113, 0.45); background: linear-gradient(135deg, var(--red-dim), var(--card-2)); }
+  .hero .pnl.member {
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.16), var(--card-2));
+    border: 1px solid rgba(167, 139, 250, 0.4);
+  }
+  .hero .pnl.member .big { color: var(--violet); }
+  .hero .pnl.member.bad { border-color: rgba(248, 113, 113, 0.45); background: linear-gradient(135deg, var(--red-dim), var(--card-2)); }
+  .hero .pnl.member.bad .big, .hero .pnl.member .big.bad { color: var(--red); }
+  .hero .pnl.member .big.good { color: var(--green); }
+
+  .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-weight: 600; }
+  .big {
+    font-size: clamp(1.7rem, 3.4vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums; margin: 6px 0 2px;
+  }
+  .big.good { color: var(--green); }
+  .big.bad { color: var(--red); }
+  .mini { font-size: 0.84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mini b { color: var(--text); font-weight: 700; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi { padding: 16px; }
+  .kpi .label { font-size: 0.68rem; }
+  .kpi .val {
+    font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums;
+    margin: 6px 0 2px; letter-spacing: -0.01em;
+    transition: color 0.2s ease;
+  }
+  .kpi .val.flash { animation: flash 0.45s ease; }
+  @keyframes flash {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+  .kpi .sub { font-size: 0.74rem; color: var(--muted); }
+  .kpi.c-amber .val { color: var(--amber); }
+  .kpi.c-teal .val { color: var(--teal); }
+  .kpi.c-green .val { color: var(--green); }
+  .kpi.c-red .val { color: var(--red); }
+  .kpi.c-violet .val { color: var(--violet); }
+
+  /* main breakdown table */
+  .table-wrap { overflow-x: auto; }
+  table.data { width: 100%; border-collapse: collapse; min-width: 520px; }
+  table.data th {
+    text-align: right; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); font-weight: 600; padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.data th:first-child, table.data td:first-child { text-align: left; }
+  table.data td {
+    padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    text-align: right; font-variant-numeric: tabular-nums;
+    font-size: 0.92rem;
+  }
+  table.data tr.row-total td {
+    border-top: 1px solid var(--border-2); border-bottom: none;
+    font-weight: 800; font-size: 1rem; padding-top: 13px;
+  }
+  table.data .rate-sub { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
+  table.data .lvl-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 30px; height: 26px; padding: 0 8px;
+    background: var(--violet-dim, rgba(167, 139, 250, 0.15));
+    border: 1px solid rgba(167, 139, 250, 0.35);
+    color: var(--violet); border-radius: 8px;
+    font-weight: 700; font-size: 0.78rem;
+  }
+  table.data .num-comm { color: var(--amber); font-weight: 700; }
+  table.data .num-groc { color: var(--teal); font-weight: 700; }
+  .annual-note {
+    margin-top: 14px; font-size: 0.85rem; color: var(--muted);
+    background: var(--card-2); border: 1px solid var(--border);
+    padding: 10px 14px; border-radius: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .annual-note b { color: var(--amber); }
+  .annual-note i { color: var(--teal); font-style: normal; }
+  .annual-note em { color: var(--green); font-style: normal; font-weight: 700; }
+
+  /* chart */
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 230px; padding: 8px 4px 0; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+  .stack {
+    width: min(54px, 72%); height: 168px;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    position: relative; cursor: default;
+  }
+  .stack .seg { width: 100%; transition: height 0.35s cubic-bezier(0.3, 0.9, 0.4, 1); }
+  .seg.seg-comm { background: linear-gradient(180deg, #fcd34d, #f59e0b); border-radius: 8px 8px 0 0; }
+  .seg.seg-groc { background: linear-gradient(180deg, #5eead4, #14b8a6); }
+  .col:first-child .stack .seg.seg-comm { border-radius: 8px 8px 0 0; }
+  .col:last-child .stack .seg.seg-comm { border-radius: 8px 8px 0 0; }
+  /* hover tooltip */
+  .stack .tip {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 8px);
+    background: #101827; border: 1px solid var(--border-2); color: var(--text);
+    font-size: 0.72rem; font-weight: 600; white-space: nowrap;
+    padding: 6px 10px; border-radius: 8px; pointer-events: none;
+    opacity: 0; transition: opacity 0.15s ease; z-index: 5;
+    font-variant-numeric: tabular-nums; text-align: left;
+  }
+  .stack:hover .tip { opacity: 1; }
+  .col .lbl { font-size: 0.72rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
+  .legend { display: flex; gap: 18px; margin-top: 14px; font-size: 0.78rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .legend .i-comm { background: #f59e0b; }
+  .legend .i-groc { background: #14b8a6; }
+
+  footer {
+    max-width: 1280px; margin: 0 auto; padding: 8px 24px 34px;
+    color: var(--muted); font-size: 0.76rem; line-height: 1.7;
+  }
+  footer b { color: var(--text); }
+
+  @media (max-width: 1020px) {
+    main { grid-template-columns: 1fr; }
+    .controls { position: static; }
+  }
+  @media (max-width: 640px) {
+    header { padding: 20px 16px 4px; }
+    main { padding: 14px 16px 28px; }
+    .hero { grid-template-columns: 1fr; }
+    .rate-table input[type="number"] { width: 100%; }
+  }
+
+  /* ---------- cash flow statement ---------- */
+  table.data.cash td { font-size: 0.95rem; padding: 11px 12px; }
+  table.data.cash tr.cf-in td { color: var(--green); font-weight: 700; }
+  table.data.cash tr.cf-out-total td { color: var(--amber); font-weight: 700; }
+  table.data.cash tr.cf-grand td { color: var(--text); font-weight: 800; font-size: 1.05rem; border-top: 1px solid var(--border-2); }
+  table.data.cash tr.cf-profit td { color: var(--green); font-weight: 800; font-size: 1.05rem; }
+  table.data.cash tr.cf-profit.bad td { color: var(--red); }
+  table.data.cash tr.cf-margin td { color: var(--muted); font-size: 0.85rem; }
+  .muted-cell { color: var(--muted); font-size: 0.8rem; font-weight: 500; }
+  .flowbar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin-top: 14px; }
+  .flowbar .f-profit { background: linear-gradient(90deg, var(--green), var(--teal)); transition: width 0.3s ease; }
+  .flowbar .f-out { background: rgba(248, 113, 113, 0.55); transition: width 0.3s ease; }
+  .flow-legend i.f-profit { background: linear-gradient(90deg, var(--green), var(--teal)); }
+  .flow-legend i.f-out { background: rgba(248, 113, 113, 0.55); }
+  tr.cf-margin.bad td { color: var(--red); }
+  .flow-legend { display: flex; gap: 18px; margin-top: 8px; font-size: 0.74rem; color: var(--muted); }
+  .flow-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .flow-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .cf-note { margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+  .cf-note b { color: var(--text); }
+
+  /* ---------- bank charges ---------- */
+  .sel {
+    width: 100%; padding: 9px 10px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid var(--border);
+    color: var(--text); font: 600 0.82rem/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    cursor: pointer;
+  }
+  .sel:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
+  .fee-inp {
+    width: 100%; padding: 9px 12px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid var(--border);
+    color: var(--text); font: 700 0.9rem/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .fee-inp:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
+  .fee-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .fee-row > span:first-child { font-size: 0.78rem; color: var(--muted); flex: 1; }
+  .fee-row .fee-inp { width: 110px; flex: 0 0 auto; }
+  .fee-row .value { font-weight: 700; font-size: 0.95rem; min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+
+  /* ---------- member payouts demo ---------- */
+  .gen-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .btn.primary {
+    background: linear-gradient(100deg, #34d399, #2dd4bf);
+    color: #04231a; border: none; font-weight: 700; padding: 11px 18px;
+    box-shadow: 0 6px 18px rgba(52, 211, 153, 0.25);
+    flex: 0 0 auto;
+  }
+  .btn.primary:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(52, 211, 153, 0.35); }
+  .gen-count { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--muted); flex: 1; min-width: 230px; }
+  .gen-count b { color: var(--text); min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+  .payout-summary { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 10px; }
+  .pstat { flex: 1; min-width: 130px; background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
+  .pstat span { display: block; font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+  .pstat b { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .pstat b.g { color: var(--green); }
+  .pstat b.r { color: var(--red); }
+  .pstat b.v { color: var(--violet); }
+  .pstat b.a { color: var(--amber); }
+  .paybar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; background: rgba(248, 113, 113, 0.22); border: 1px solid var(--border); margin-bottom: 16px; }
+  .paybar i { background: linear-gradient(90deg, var(--green), var(--teal)); border-radius: 999px 0 0 999px; transition: width 0.3s ease; }
+  .status-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+  .status-chip.pay { background: var(--green-dim); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.4); }
+  .status-chip.held { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); }
+  .status-chip.inactive { background: rgba(148, 163, 184, 0.12); color: var(--muted); border: 1px solid rgba(148, 163, 184, 0.3); }
+  .status-chip.unqualified { background: rgba(251, 191, 36, 0.12); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+  .plan-chip { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
+  .plan-chip.p55 { background: rgba(167, 139, 250, 0.15); color: var(--violet); border: 1px solid rgba(167, 139, 250, 0.4); }
+  .plan-chip.p1010 { background: rgba(251, 191, 36, 0.12); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.4); }
+  .paid-dot { font-weight: 800; }
+  .paid-dot.yes { color: var(--green); }
+  .paid-dot.no { color: var(--red); }
+  table.data.members td { font-size: 0.85rem; padding: 9px 10px; }
+  table.data.members td.why { text-align: left; font-size: 0.76rem; color: var(--muted); max-width: 340px; line-height: 1.45; }
+  table.data.members td.why b { color: var(--text); }
+  table.data.members .tpay { font-weight: 800; color: var(--green); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .chip, .verify { animation: none !important; }
+    .val, .kpi .val, .big { animation: none !important; transition: none !important; }
+    .stack .seg { transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+
+  @media print {
+    body { background: #fff; color: #111; }
+    .glow, .controls, .presets, .btn, footer { display: none !important; }
+    .card { background: #fff; border-color: #ddd; backdrop-filter: none; }
+    main { grid-template-columns: 1fr; }
+    table.data td, table.data th { color: #111; }
+    .big.good, .kpi.c-green .val { color: #059669; }
+    .big.bad, .kpi.c-red .val { color: #dc2626; }
+  }
+</style>
+</head>
+<body>
+
+<div class="glow"></div>
+
+<header>
+  <div class="brand">
+    <h1><span class="emoji">🧮</span> Matrix PnL Calculator</h1>
+    <p>Commission &amp; grocery breakdown for a 5×5 / 10×10 style plan · R350 deposit per member</p>
+  </div>
+  <div class="presets">
+    <button class="chip active" id="preset55">5 × 5</button>
+    <button class="chip" id="preset1010">10 × 10</button>
+    <button class="chip ghost" id="btnReset">Reset</button>
+    <button class="chip ghost" id="btnPrint">Print / PDF</button>
+    <div class="verify" id="verify"></div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= CONTROLS ================= -->
+  <aside class="controls">
+    <section class="card">
+      <h2>Matrix shape</h2>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="slWidth">People per member (width)</label>
+          <span class="value" id="widthVal">5<span>×</span></span>
+        </div>
+        <input type="range" id="slWidth" min="2" max="12" step="1" value="5">
+        <p class="ctrl-hint">How many people each member brings in directly — 5 for “5×5”, 10 for “10×10”.<br>
+        Sets each level's people to width^level. If you've edited people counts, it will ask before resetting them.</p>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="slDepth">Levels deep</label>
+          <span class="value" id="depthVal">5<span>L</span></span>
+        </div>
+        <input type="range" id="slDepth" min="1" max="8" step="1" value="5">
+        <p class="ctrl-hint">How many levels the matrix fills (both your examples use 5).</p>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="slDeposit">Monthly deposit per member</label>
+          <span class="value" id="depositVal">R350</span>
+        </div>
+        <input type="range" id="slDeposit" min="100" max="2000" step="10" value="350">
+        <p class="ctrl-hint">Each member's monthly contribution — the money flowing into the plan.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Bank charges <span class="sub">operator · current SA rates</span></h2>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="collectMethod">Collecting member deposits</label>
+        </div>
+        <select id="collectMethod" class="sel">
+          <option value="eft" selected>EFT transfer — incoming is free</option>
+          <option value="debit">Debit order — R4.00 / member</option>
+          <option value="cash">Cash deposit at ATM — ~1.8% of deposit</option>
+          <option value="gateway">Card gateway (PayFast) — 3.2% + R2.00</option>
+        </select>
+        <div class="fee-row">
+          <span>Charge per member</span>
+          <input type="number" id="collectFee" class="fee-inp" min="0" max="500" step="0.5" value="0">
+          <span class="value" id="collectFeeVal">R0</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label for="payoutMethod">Paying members out</label>
+        </div>
+        <select id="payoutMethod" class="sel">
+          <option value="eft" selected>EFT (outgoing) — ~R5.00 / payout</option>
+          <option value="instant">Instant payment — ~R7.00 / payout</option>
+          <option value="gateway">Gateway payout (Ozow) — R3.00 / payout</option>
+        </select>
+        <div class="fee-row">
+          <span>Charge per member</span>
+          <input type="number" id="payoutFee" class="fee-inp" min="0" max="500" step="0.5" value="5">
+          <span class="value" id="payoutFeeVal">R5</span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="fee-row">
+          <span>Monthly account fee</span>
+          <input type="number" id="acctFee" class="fee-inp" min="0" max="5000" step="5" value="100">
+          <span class="value" id="acctFeeVal">R100</span>
+        </div>
+      </div>
+
+      <p class="ctrl-hint">Defaults use current SA bank &amp; gateway rates (FNB, Capitec, Standard Bank, PayFast, Ozow). Charges apply per unique member every month and land under expenses.<br>
+      Cash &amp; gateway methods derive the fee from the deposit automatically — switch to EFT or debit order to set a custom per-member fee.</p>
+    </section>
+
+    <section class="card">
+      <h2>People &amp; rates <span class="sub">edit anything</span></h2>
+
+      <label class="toggle-row" for="autoGrocery">
+        <input type="checkbox" id="autoGrocery" checked>
+        <span><b>Auto-scale grocery</b> with matrix width (5-wide base: 100 / 50 / 20 / 15 / 0)</span>
+      </label>
+
+      <div class="table-wrap">
+        <table class="rate-table">
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>People ✎</th>
+              <th>Commission</th>
+              <th>Grocery</th>
+            </tr>
+          </thead>
+          <tbody id="rateTbody"></tbody>
+        </table>
+      </div>
+
+      <p class="rate-foot">People default to <b>width^level</b> — type any number to override that level and everything below recalculates instantly.<br>
+        Commission = people × commission rate. With auto-scale <b>on</b>, grocery rates = base × (width ÷ 5).</p>
+
+      <div class="rate-actions">
+        <button class="btn" id="btnResetPeople">Reset people to widthⁿ</button>
+        <button class="btn" id="btnResetRates">Reset rates to 5×5 defaults</button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ================= RESULTS ================= -->
+  <section class="results">
+
+    <div class="hero">
+      <div class="card pnl member" id="memberPnlCard">
+        <div class="label">Member PnL · per month</div>
+        <div class="big" id="mNetBig">—</div>
+        <div class="mini">Earns <b id="mEarnBig">—</b> (commission + grocery) · pays <b id="mDepBig">—</b> deposit</div>
+        <div class="mini" style="margin-top:6px">Annual net <b id="mNetBigYr">—</b> · ROI <b id="mRoiBig">—</b></div>
+        <div class="mini" id="memberNetRatio" style="margin-top:6px">—</div>
+        <div class="mini" id="memberModel" style="margin-top:8px; font-size:0.76rem; line-height:1.5">—</div>
+      </div>
+      <div class="card pnl" id="pnlCard">
+        <div class="label">Scheme PnL · per month (operator)</div>
+        <div class="big" id="netMonthly">—</div>
+        <div class="mini">Annual: <b id="netAnnual">—</b></div>
+        <div class="mini" id="netRatio" style="margin-top:6px">—</div>
+      </div>
+    </div>
+
+    <div class="card" id="cashflowSection">
+      <h2>Cash flow — received vs goes out <span class="sub">monthly &amp; annual (× 12) · scheme view</span></h2>
+      <div class="table-wrap">
+        <table class="data cash">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Monthly</th>
+              <th>Annual</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="cf-in">
+              <td>Received · member deposits</td>
+              <td id="cfInM">—</td>
+              <td id="cfInA">—</td>
+            </tr>
+            <tr>
+              <td>Goes out · commission</td>
+              <td id="cfCommM">—</td>
+              <td id="cfCommA">—</td>
+            </tr>
+            <tr>
+              <td>Goes out · grocery</td>
+              <td id="cfGrocM">—</td>
+              <td id="cfGrocA">—</td>
+            </tr>
+            <tr>
+              <td>Bank charges · collecting deposits<span class="rate-sub" id="cfBankColSub"></span></td>
+              <td id="cfBankColM">—</td>
+              <td id="cfBankColA">—</td>
+            </tr>
+            <tr>
+              <td>Bank charges · paying members<span class="rate-sub" id="cfBankPaySub"></span></td>
+              <td id="cfBankPayM">—</td>
+              <td id="cfBankPayA">—</td>
+            </tr>
+            <tr>
+              <td>Bank charges · account fee<span class="rate-sub">monthly business account</span></td>
+              <td id="cfBankAcctM">—</td>
+              <td id="cfBankAcctA">—</td>
+            </tr>
+            <tr class="cf-out-total">
+              <td>Total bank charges</td>
+              <td id="cfBankTotM">—</td>
+              <td id="cfBankTotA">—</td>
+            </tr>
+            <tr class="cf-grand">
+              <td>Total goes out (expenses)</td>
+              <td id="cfOutM">—</td>
+              <td id="cfOutA">—</td>
+            </tr>
+            <tr class="cf-profit" id="cfProfitRow">
+              <td>Profit (received − expenses)</td>
+              <td id="cfProfitM">—</td>
+              <td id="cfProfitA">—</td>
+            </tr>
+            <tr class="cf-margin">
+              <td>Profit margin</td>
+              <td id="cfMargin">—</td>
+              <td class="muted-cell">of member deposits</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flowbar">
+        <i class="f-profit" id="flowProfit" style="width:0%"></i>
+        <i class="f-out" id="flowOut" style="width:0%"></i>
+      </div>
+      <div class="flow-legend">
+        <span><i class="f-profit"></i> Profit (kept)</span>
+        <span><i class="f-out"></i> Expenses (paid out)</span>
+      </div>
+      <p class="cf-note" id="cfNote"></p>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi">
+        <div class="label">Members in matrix</div>
+        <div class="val" id="kMembers">—</div>
+        <div class="sub" id="kMembersSub">—</div>
+      </div>
+      <div class="card kpi c-green">
+        <div class="label">Deposits in · month</div>
+        <div class="val" id="kDeposits">—</div>
+        <div class="sub" id="kDepositsSub">—</div>
+      </div>
+      <div class="card kpi c-violet">
+        <div class="label">Total goes out · month</div>
+        <div class="val" id="kPayout">—</div>
+        <div class="sub" id="kPayoutSub">—</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Costs % of deposits</div>
+        <div class="val" id="kRatio">—</div>
+        <div class="sub">Expenses vs deposits</div>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi c-amber">
+        <div class="label">Commission · month</div>
+        <div class="val" id="kComm">—</div>
+        <div class="sub" id="kCommSub">—</div>
+      </div>
+      <div class="card kpi c-teal">
+        <div class="label">Grocery · month</div>
+        <div class="val" id="kGroc">—</div>
+        <div class="sub" id="kGrocSub">—</div>
+      </div>
+      <div class="card kpi c-violet">
+        <div class="label">Commission · year</div>
+        <div class="val" id="kCommYr">—</div>
+        <div class="sub">× 12 months</div>
+      </div>
+      <div class="card kpi c-teal">
+        <div class="label">Grocery · year</div>
+        <div class="val" id="kGrocYr">—</div>
+        <div class="sub">× 12 months</div>
+      </div>
+      <div class="card kpi c-green">
+        <div class="label">Deposits in · year</div>
+        <div class="val" id="kDepYr">—</div>
+        <div class="sub">All members combined</div>
+      </div>
+      <div class="card kpi c-green" id="kpiNet">
+        <div class="label">Net PnL · year</div>
+        <div class="val" id="kNetYr">—</div>
+        <div class="sub">Deposits − payouts</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Breakdown by level <span class="sub">what one member earns on a full matrix</span></h2>
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Level</th>
+              <th>People</th>
+              <th>Commission</th>
+              <th>Grocery</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="dataTbody"></tbody>
+        </table>
+      </div>
+      <div class="annual-note" id="annualNote"></div>
+    </div>
+
+    <div class="card">
+      <h2>Earnings per level <span class="sub">monthly</span></h2>
+      <div class="chart" id="chart"></div>
+      <div class="legend">
+        <span><i class="i-comm"></i> Commission</span>
+        <span><i class="i-groc"></i> Grocery</span>
+      </div>
+    </div>
+
+    <div class="card" id="payoutSection">
+      <h2>Member payouts — who gets paid &amp; why <span class="sub">5×5 and 10×10 plans · minimum-recruits rule</span></h2>
+
+      <div class="gen-row">
+        <button class="btn primary" id="btnGen">🎲 Generate random members</button>
+        <label class="gen-count" for="slMembers">Members
+          <input type="range" id="slMembers" min="10" max="200" step="10" value="50">
+          <b id="membersCount">50</b>
+        </label>
+      </div>
+      <p class="ctrl-hint" style="margin-top:10px">Each member is on the <b>5×5 plan</b> (5 levels, minimum 5 direct recruits) or the <b>10×10 plan</b> (5 levels, minimum 10 direct recruits) — each with its own commission &amp; grocery figures. A member is paid only if they paid this month <em>and</em> met their plan's minimum direct recruits; the “Why” column explains every decision.</p>
+
+      <div class="payout-summary" id="payoutSummary"></div>
+      <div class="paybar" id="paybar" style="display:none"><i id="paybarFill" style="width:0%"></i></div>
+
+      <div class="table-wrap">
+        <table class="data members">
+          <thead>
+            <tr>
+              <th>Plan</th>
+              <th>Member</th>
+              <th>Paid</th>
+              <th>Direct</th>
+              <th>Downline</th>
+              <th>Commission</th>
+              <th>Grocery</th>
+              <th>To pay</th>
+              <th>Status</th>
+              <th>Why</th>
+            </tr>
+          </thead>
+          <tbody id="memberTbody">
+            <tr><td colspan="10" class="why">Press “Generate random members” to build the demo roster. 🎲</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<footer>
+  <b>How it works:</b> People on level <i>n</i> = widthⁿ by default — but you can override the people count on any level and everything adjusts. Commission = people × commission rate · Grocery = people × grocery rate (auto-scaled ×width÷5 from the 5-wide base).<br>
+  PnL (scheme view) = total member deposits − (commission + grocery) payouts. Annual figures = monthly × 12. All rates are editable above — sliders recalculate everything instantly.
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================================================================
+     STATE
+     commission + grocery rates are per-person, per-month, per level.
+     grocery rates are stored at their manual value; when auto-scale
+     is on they are recomputed from the 5-wide base as base × (w / 5).
+     ================================================================ */
+  var state = {
+    width: 5,
+    depth: 5,
+    deposit: 350,
+    comm: [20, 10, 5, 3, 4],          // per person / month (any width)
+    groc: [100, 50, 20, 15, 0],       // current per-person grocery rates
+    grocBase: [100, 50, 20, 15, 0],   // base at width 5
+    autoGrocery: true,
+    people: [],                       // people per level; empty means width^level defaults
+    members: [],                      // random demo roster
+    memberCount: 50,
+    bank: { collectMethod: 'eft', collectFee: 0, payoutMethod: 'eft', payoutFee: 5, accountFee: 100 }
+  };
+
+  /* ---------- tiny helpers ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+
+  var fmtMoney = function (n) {
+    var r = Math.round(n * 100) / 100;
+    var s = Math.round(r).toLocaleString('en-US');
+    return r % 1 === 0 ? s : r.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  var R = function (n) { return n < 0 ? '-R' + fmtMoney(-n) : 'R' + fmtMoney(n); };
+  var num = function (n) { return Math.round(n).toLocaleString('en-US'); };
+
+  var flash = function (el) {
+    if (!el) return;
+    el.classList.remove('flash');
+    void el.offsetWidth;               // restart animation
+    el.classList.add('flash');
+  };
+
+  /* ================================================================
+     BANK CHARGES — current SA rates, applied per unique member
+     ================================================================ */
+  function collectFeeFor(method, dep) {
+    switch (method) {
+      case 'eft':     return 0;
+      case 'debit':   return 4;
+      case 'cash':    return Math.round(dep * 0.018 * 100) / 100;        // ~FNB ATM cash deposit
+      case 'gateway': return Math.round((dep * 0.032 + 2) * 100) / 100;  // ~PayFast card
+    }
+    return 0;
+  }
+  function payoutFeeFor(method) {
+    switch (method) {
+      case 'eft':     return 5;    // outgoing EFT, typical
+      case 'instant': return 7;    // immediate payment
+      case 'gateway': return 3;    // ~Ozow payout
+    }
+    return 5;
+  }
+  function syncBankFees() {
+    var m = state.bank.collectMethod;
+    if (m === 'cash' || m === 'gateway') {
+      state.bank.collectFee = collectFeeFor(m, state.deposit);   // percentage-based → follows deposit
+    }
+  }
+
+  /* ================================================================
+     COMPUTATION
+     ================================================================ */
+  function ensureRates() {
+    while (state.comm.length < state.depth) state.comm.push(0);
+    while (state.groc.length < state.depth) state.groc.push(0);
+    while (state.grocBase.length < state.depth) state.grocBase.push(0);
+    /* Note: rates are intentionally never truncated — shrinking then growing the
+       depth keeps previously entered rates instead of silently dropping them. */
+
+    if (state.autoGrocery) {
+      var k = state.width / 5;
+      for (var i = 0; i < state.depth; i++) {
+        state.groc[i] = Math.round(state.grocBase[i] * k);
+      }
+    }
+  }
+
+  function ensurePeople() {
+    /* Pad new levels with the geometric default (width^level). Existing custom
+       values are kept — never truncated, same policy as the rates. */
+    while (state.people.length < state.depth) {
+      state.people.push(Math.pow(state.width, state.people.length + 1));
+    }
+  }
+
+  function anyCustomPeople() {
+    for (var i = 0; i < state.depth; i++) {
+      var def = Math.pow(state.width, i + 1);
+      if ((i < state.people.length ? state.people[i] : def) !== def) return true;
+    }
+    return false;
+  }
+
+  function compute() {
+    ensureRates();
+    ensurePeople();
+    var people = [], commAmt = [], grocAmt = [];
+    var totalPeople = 0, totalComm = 0, totalGroc = 0;
+    for (var i = 0; i < state.depth; i++) {
+      var p = state.people[i] || 0;
+      var c = p * (state.comm[i] || 0);
+      var g = p * (state.groc[i] || 0);
+      people.push(p); commAmt.push(c); grocAmt.push(g);
+      totalPeople += p; totalComm += c; totalGroc += g;
+    }
+    return {
+      people: people, commAmt: commAmt, grocAmt: grocAmt,
+      totalPeople: totalPeople, totalComm: totalComm, totalGroc: totalGroc
+    };
+  }
+
+  /* ================================================================
+     RENDER
+     ================================================================ */
+  var rateRows = [];  // { peopleEl, commEl, grocEl }
+
+  function buildRateEditor() {
+    var tbody = $('rateTbody');
+    tbody.innerHTML = '';
+    rateRows = [];
+    for (var i = 0; i < state.depth; i++) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="lvl">L' + (i + 1) + '</td>' +
+        '<td><input type="number" class="people-inp" data-i="' + i + '" min="0" max="999999999" step="1"></td>' +
+        '<td><input type="number" class="rate" data-k="comm" data-i="' + i + '" min="0" max="9999" step="0.01"></td>' +
+        '<td><input type="number" class="rate" data-k="groc" data-i="' + i + '" min="0" max="9999" step="0.01"></td>';
+      tbody.appendChild(tr);
+      rateRows.push({
+        peopleEl: tr.querySelector('.people-inp'),
+        commEl: tr.querySelector('[data-k="comm"]'),
+        grocEl: tr.querySelector('[data-k="groc"]')
+      });
+    }
+    tbody.querySelectorAll('input.rate').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var k = inp.dataset.k;
+        var i = parseInt(inp.dataset.i, 10);
+        var v = parseFloat(inp.value);
+        state[k][i] = Math.max(0, isNaN(v) ? 0 : v);
+        if (k === 'groc' && state.autoGrocery) {
+          state.autoGrocery = false;
+          $('autoGrocery').checked = false;
+        }
+        render();
+      });
+    });
+    tbody.querySelectorAll('input.people-inp').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var i = parseInt(inp.dataset.i, 10);
+        var v = parseInt(inp.value, 10);
+        state.people[i] = Math.max(0, isNaN(v) ? 0 : v);
+        render();
+      });
+    });
+  }
+
+  function render() {
+    var d = compute();
+    syncBankFees();
+    var payout = d.totalComm + d.totalGroc;
+    var depositsIn = d.totalPeople * state.deposit;
+    var collectCharges = state.bank.collectFee * d.totalPeople;
+    var payoutCharges = state.bank.payoutFee * d.totalPeople;
+    var bankCharges = collectCharges + payoutCharges + state.bank.accountFee;
+    var expenses = payout + bankCharges;
+    var net = depositsIn - expenses;
+    var ratio = depositsIn > 0 ? (expenses / depositsIn) * 100 : 0;
+
+    /* slider labels */
+    $('widthVal').innerHTML = state.width + '<span>×</span>';
+    $('depthVal').innerHTML = state.depth + '<span>L</span>';
+    $('depositVal').textContent = R(state.deposit);
+
+    /* hero PnL */
+    var pnlCard = $('pnlCard');
+    var netEl = $('netMonthly');
+    var prevNet = netEl.dataset.v;
+    netEl.textContent = R(net);
+    netEl.dataset.v = R(net);
+    netEl.className = 'big ' + (net >= 0 ? 'good' : 'bad');
+    if (prevNet !== R(net)) flash(netEl);
+    pnlCard.classList.toggle('bad', net < 0);
+    $('netAnnual').textContent = R(net * 12);
+    $('netRatio').textContent = 'Costs: ' + ratio.toFixed(1) + '% of deposits · ' +
+      R(expenses) + ' goes out of ' + R(depositsIn) + ' in (incl. ' + R(bankCharges) + ' bank charges)';
+
+    /* member PnL — what one member with this matrix earns and keeps */
+    var memberEarn = payout;
+    var memberNet = memberEarn - state.deposit;
+    var mNetEl = $('mNetBig');
+    var prevM = mNetEl.dataset.v;
+    mNetEl.textContent = R(memberNet);
+    mNetEl.dataset.v = R(memberNet);
+    mNetEl.className = 'big ' + (memberNet >= 0 ? 'good' : 'bad');
+    if (prevM !== undefined && prevM !== R(memberNet)) flash(mNetEl);
+    $('memberPnlCard').classList.toggle('bad', memberNet < 0);
+    $('mEarnBig').textContent = R(memberEarn);
+    $('mDepBig').textContent = R(state.deposit);
+    $('mNetBigYr').textContent = R(memberNet * 12);
+    var roi = state.deposit > 0 ? (memberNet / state.deposit) * 100 : 0;
+    $('mRoiBig').textContent = roi.toFixed(0) + '%';
+    $('memberNetRatio').innerHTML = 'Commission <b>' + R(d.totalComm) + '</b> · Grocery <b>' + R(d.totalGroc) + '</b>';
+    var avgPer = d.totalPeople > 0 ? payout / d.totalPeople : 0;
+    $('memberModel').innerHTML =
+      'Assumes this member\u2019s matrix = the people counts above. Scheme-wide average member: gets ' +
+      R(avgPer) + ' · pays ' + R(state.deposit) + ' → nets <b>' + R(avgPer - state.deposit) + '</b>/month.';
+
+    /* cash flow statement — received vs goes out, monthly & annual */
+    $('cfInM').textContent = R(depositsIn);
+    $('cfInA').textContent = R(depositsIn * 12);
+    $('cfCommM').textContent = R(d.totalComm);
+    $('cfCommA').textContent = R(d.totalComm * 12);
+    $('cfGrocM').textContent = R(d.totalGroc);
+    $('cfGrocA').textContent = R(d.totalGroc * 12);
+    $('cfBankColSub').textContent = R(state.bank.collectFee) + ' × ' + num(d.totalPeople) + ' members';
+    $('cfBankColM').textContent = R(collectCharges);
+    $('cfBankColA').textContent = R(collectCharges * 12);
+    $('cfBankPaySub').textContent = R(state.bank.payoutFee) + ' × ' + num(d.totalPeople) + ' members';
+    $('cfBankPayM').textContent = R(payoutCharges);
+    $('cfBankPayA').textContent = R(payoutCharges * 12);
+    $('cfBankAcctM').textContent = R(state.bank.accountFee);
+    $('cfBankAcctA').textContent = R(state.bank.accountFee * 12);
+    $('cfBankTotM').textContent = R(bankCharges);
+    $('cfBankTotA').textContent = R(bankCharges * 12);
+    $('cfOutM').textContent = R(expenses);
+    $('cfOutA').textContent = R(expenses * 12);
+    $('cfProfitM').textContent = R(net);
+    $('cfProfitA').textContent = R(net * 12);
+    $('cfProfitRow').classList.toggle('bad', net < 0);
+    var marginPct = depositsIn > 0 ? (net / depositsIn) * 100 : 0;
+    var marginEl = $('cfMargin');
+    marginEl.textContent = depositsIn > 0 ? marginPct.toFixed(1) + '%' : '—';
+    marginEl.classList.toggle('bad', marginPct < 0);
+    var inScale = depositsIn > 0 ? 100 / depositsIn : 0;
+    var profitPct = Math.max(0, Math.min(100, net * inScale));
+    var outPct = Math.max(0, Math.min(100, expenses * inScale));
+    if (profitPct + outPct > 100) outPct = 100 - profitPct;
+    $('flowProfit').style.width = profitPct + '%';
+    $('flowOut').style.width = outPct + '%';
+    $('cfNote').innerHTML = depositsIn > 0
+      ? 'Of every <b>' + R(state.deposit) + '</b> a member deposits, <b>' + ratio.toFixed(1) +
+        '%</b> goes back out (commission + grocery + bank charges) and <b>' + (100 - ratio).toFixed(1) +
+        '%</b> is the plan\u2019s profit. Bank charges per unique member: <b>' +
+        R(state.bank.collectFee + state.bank.payoutFee) + '</b>/month (' +
+        R(state.bank.collectFee) + ' collecting + ' + R(state.bank.payoutFee) + ' paying out) + ' +
+        R(state.bank.accountFee) + ' account fee.'
+      : 'Add members to see the received / goes-out breakdown.';
+
+    /* bank fee controls (values only if not focused) */
+    var cfInp = $('collectFee'), pfInp = $('payoutFee'), afInp = $('acctFee');
+    if (document.activeElement !== cfInp) cfInp.value = state.bank.collectFee;
+    if (document.activeElement !== pfInp) pfInp.value = state.bank.payoutFee;
+    if (document.activeElement !== afInp) afInp.value = state.bank.accountFee;
+    $('collectFeeVal').textContent = R(state.bank.collectFee);
+    $('payoutFeeVal').textContent = R(state.bank.payoutFee);
+    $('acctFeeVal').textContent = R(state.bank.accountFee);
+
+    /* hero side KPIs */
+    setKpi($('kMembers'), num(d.totalPeople), 'width ' + state.width + ' × depth ' + state.depth + (anyCustomPeople() ? ' · custom' : ''));
+    setKpi($('kDeposits'), R(depositsIn), '× ' + R(state.deposit) + ' per member');
+    var perMOut = d.totalPeople > 0 ? R(expenses / d.totalPeople) : '—';
+    setKpi($('kPayout'), R(expenses), R(d.totalComm) + ' comm + ' + R(d.totalGroc) + ' grocery + ' + R(bankCharges) + ' bank · ' + perMOut + ' / member');
+    setKpi($('kRatio'), ratio.toFixed(1) + '%', 'expenses vs deposits');
+
+    /* bottom KPIs */
+    var perMember = d.totalPeople > 0 ? R(d.totalComm / d.totalPeople) : '—';
+    setKpi($('kComm'), R(d.totalComm), perMember + ' / member avg');
+    var perMemberG = d.totalPeople > 0 ? R(d.totalGroc / d.totalPeople) : '—';
+    setKpi($('kGroc'), R(d.totalGroc), perMemberG + ' / member avg');
+    setKpi($('kCommYr'), R(d.totalComm * 12), '× 12 months');
+    setKpi($('kGrocYr'), R(d.totalGroc * 12), '× 12 months');
+    setKpi($('kDepYr'), R(depositsIn * 12), 'All members combined');
+    var kNet = $('kNetYr');
+    kNet.textContent = R(net * 12);
+    kNet.className = 'val ' + (net >= 0 ? 'c-green' : 'c-red');
+
+    /* breakdown table */
+    var tbody = $('dataTbody');
+    var html = '';
+    for (var i = 0; i < state.depth; i++) {
+      var total = d.commAmt[i] + d.grocAmt[i];
+      html +=
+        '<tr>' +
+        '<td><span class="lvl-badge">L' + (i + 1) + '</span></td>' +
+        '<td>' + num(d.people[i]) + '</td>' +
+        '<td><span class="num-comm">' + R(d.commAmt[i]) + '</span>' +
+          '<span class="rate-sub">' + R(state.comm[i]) + ' / person</span></td>' +
+        '<td><span class="num-groc">' + (d.grocAmt[i] ? R(d.grocAmt[i]) : '—') + '</span>' +
+          '<span class="rate-sub">' + (state.groc[i] ? R(state.groc[i]) + ' / person' : 'no grocery') + '</span></td>' +
+        '<td>' + R(total) + '</td>' +
+        '</tr>';
+    }
+    html +=
+      '<tr class="row-total">' +
+      '<td>Total</td>' +
+      '<td>' + num(d.totalPeople) + '</td>' +
+      '<td>' + R(d.totalComm) + '</td>' +
+      '<td>' + R(d.totalGroc) + '</td>' +
+      '<td>' + R(payout) + '</td>' +
+      '</tr>';
+    tbody.innerHTML = html;
+
+    $('annualNote').innerHTML =
+      'Annual (× 12): Commission <b>' + R(d.totalComm * 12) + '</b> · ' +
+      'Grocery <i>' + R(d.totalGroc * 12) + '</i> · ' +
+      'Bank charges <b>' + R(bankCharges * 12) + '</b> · ' +
+      'Total goes out <em>' + R(expenses * 12) + '</em> · ' +
+      'Deposits in <b>' + R(depositsIn * 12) + '</b> · ' +
+      'Net PnL <em>' + R(net * 12) + '</em>';
+
+    /* rate editor (values only if not focused) */
+    rateRows.forEach(function (r, idx) {
+      var def = Math.pow(state.width, idx + 1);
+      var isCustom = state.people[idx] !== def;
+      r.peopleEl.classList.toggle('custom', isCustom);
+      r.peopleEl.title = isCustom
+        ? 'Custom count — the width slider will ask before resetting'
+        : 'Auto: width^' + (idx + 1) + ' = ' + num(def);
+      if (document.activeElement !== r.peopleEl) r.peopleEl.value = state.people[idx];
+      if (document.activeElement !== r.commEl) r.commEl.value = state.comm[idx];
+      if (document.activeElement !== r.grocEl) r.grocEl.value = state.groc[idx];
+    });
+
+    /* chart */
+    renderChart(d);
+
+    /* verification badge */
+    verifyBadge(d);
+
+    /* member payouts demo */
+    renderMembers();
+  }
+
+  function setKpi(el, text, sub) {
+    var prev = el.dataset.v;
+    el.textContent = text;
+    el.dataset.v = text;
+    if (prev !== undefined && prev !== text) flash(el);
+    el.nextElementSibling.textContent = sub;
+  }
+
+  function renderChart(d) {
+    var chart = $('chart');
+    chart.innerHTML = '';
+    var max = 0;
+    for (var i = 0; i < state.depth; i++) {
+      var t = d.commAmt[i] + d.grocAmt[i];
+      if (t > max) max = t;
+    }
+    if (max === 0) max = 1;
+
+    for (var j = 0; j < state.depth; j++) {
+      var commPct = max > 0 ? (d.commAmt[j] / max) * 100 : 0;
+      var grocPct = max > 0 ? (d.grocAmt[j] / max) * 100 : 0;
+
+      var col = document.createElement('div');
+      col.className = 'col';
+
+      var stack = document.createElement('div');
+      stack.className = 'stack';
+
+      var tip = document.createElement('div');
+      tip.className = 'tip';
+      tip.innerHTML =
+        '<b>L' + (j + 1) + '</b> · ' + num(d.people[j]) + ' people<br>' +
+        'Commission: ' + R(d.commAmt[j]) + '<br>' +
+        'Grocery: ' + (d.grocAmt[j] ? R(d.grocAmt[j]) : '—') + '<br>' +
+        '<b>Total: ' + R(d.commAmt[j] + d.grocAmt[j]) + '</b>';
+
+      var segComm = document.createElement('div');
+      segComm.className = 'seg seg-comm';
+      segComm.style.height = commPct + '%';
+      var segGroc = document.createElement('div');
+      segGroc.className = 'seg seg-groc';
+      segGroc.style.height = grocPct + '%';
+
+      stack.appendChild(segComm);
+      stack.appendChild(segGroc);
+      stack.appendChild(tip);
+
+      var lbl = document.createElement('div');
+      lbl.className = 'lbl';
+      lbl.textContent = 'L' + (j + 1);
+
+      col.appendChild(stack);
+      col.appendChild(lbl);
+      chart.appendChild(col);
+    }
+  }
+
+  function verifyBadge(d) {
+    var el = $('verify');
+    var msg = '';
+    if (state.width === 5 && state.depth === 5 &&
+        Math.round(d.totalComm) === 15350 && Math.round(d.totalGroc) === 13625) {
+      msg = '✓ Matches your 5×5 figures — Commission R15,350 · Grocery R13,625 · Annual R184,200 / R163,500';
+    } else if (state.width === 10 && state.depth === 5 &&
+        Math.round(d.totalComm) === 436200 && Math.round(d.totalGroc) === 352000) {
+      msg = '✓ Matches your 10×10 figures — Commission R436,200 · Grocery R352,000 · Annual R5,234,400 / R4,224,000';
+    }
+    if (msg) { el.textContent = msg; el.classList.add('show'); }
+    else { el.classList.remove('show'); }
+  }
+
+  /* ================================================================
+     MEMBER PAYOUTS — random demo
+     ================================================================ */
+  var NAMES = ['Thabo','Sipho','Nomsa','Lerato','Bongani','Ayanda','Sibusiso','Nomvula','Mandla','Zanele','Sizwe','Thandiwe','Lindiwe','Naledi','Kagiso','Palesa','Tebogo','Kabelo','Refilwe','Thandi','Ntokozo','Simphiwe','Buhle','Nkosi','Sanele','Amahle','Lwazi','Okuhle','Mpho','Tshepo','Karabo','Lesego','Katlego','Dineo','Boitumelo','Thabang','Neo','Kamohelo','Reitumetse','Puleng','Tumelo','Thulani','Gugu','Xolani','Zodwa','Sfiso','Nandi','Vusi','Themba','Lungile','Mbali','Johan','Pieter','Anel','Marike','Ruan','Elmarie','Frikkie','Deon','Sonja','Charl','Nadia','Wikus','Schalk','Elsie','Riaan','Corne','Sunet','Annelie','Sarah','James','Michael','Emma','David','Priya','Ravi','Aisha','Imraan','Fatima','Yusuf','Leila','Ayesha','Sanjay','Kavitha','Jerome','Ricardo','Candice','Megan','Shaun','Natasha','Delano','Ashwin','Jenna'];
+
+  function randomName() {
+    return NAMES[Math.floor(Math.random() * NAMES.length)];
+  }
+
+  /* The two fixed plans from your figures: 5 levels deep each, with their own
+     commission / grocery per-person rates and a minimum direct-recruit rule. */
+  var PLANS = {
+    '5×5':   { width: 5,  depth: 5, minRecruits: 5,  comm: [20, 10, 5, 3, 4],    groc: [100, 50, 20, 15, 0] },
+    '10×10': { width: 10, depth: 5, minRecruits: 10, comm: [20, 10, 5, 3, 4],    groc: [200, 100, 40, 30, 0] }
+  };
+
+  function genDownline(planKey) {
+    var plan = PLANS[planKey];
+    var s = 0.18 + Math.random() * 0.85;              // member strength
+    var arr = [];
+    for (var i = 0; i < plan.depth; i++) {
+      var cap = Math.pow(plan.width, i + 1);
+      var fill = s * (0.8 + Math.random() * 0.5) * Math.pow(0.5, i);
+      arr.push(Math.max(0, Math.min(cap, Math.round(fill * cap))));
+    }
+    return arr;
+  }
+
+  function generateMembers() {
+    var used = {};
+    state.members = [];
+    for (var i = 0; i < state.memberCount; i++) {
+      var name = randomName();
+      var guard = 0;
+      while (used[name] && guard < 10) { name = randomName(); guard++; }
+      used[name] = true;
+      var planKey = Math.random() < 0.55 ? '5×5' : '10×10';
+      state.members.push({
+        name: name,
+        plan: planKey,
+        paid: Math.random() < 0.68,
+        downline: genDownline(planKey)
+      });
+    }
+    render();
+  }
+
+  function computeMember(m) {
+    var plan = PLANS[m.plan] || PLANS['5×5'];
+    var comm = 0, groc = 0, down = 0, n = Math.min(plan.depth, m.downline.length);
+    for (var i = 0; i < n; i++) {
+      var p = m.downline[i] || 0;
+      comm += p * plan.comm[i];
+      groc += p * plan.groc[i];
+      down += p;
+    }
+    var direct = m.downline[0] || 0;
+    var earn = comm + groc;
+    var pay, status, reason;
+    if (!m.paid) {
+      pay = 0; status = 'held';
+      reason = 'Held — hasn\u2019t paid the ' + R(state.deposit) + ' deposit. <b>' + R(earn) + '</b> waiting once they do.';
+    } else if (direct < plan.minRecruits) {
+      pay = 0; status = 'unqualified';
+      reason = 'Paid ✓ but only ' + num(direct) + ' of ' + plan.minRecruits + ' minimum direct recruits for the ' + m.plan + ' plan. <b>' + R(earn) + '</b> once qualified.';
+    } else if (earn > 0) {
+      pay = earn; status = 'pay';
+      reason = m.plan + ' plan · Paid ✓ · ' + num(direct) + ' direct recruits (min ' + plan.minRecruits + ' met) + ' + num(down) + ' downline → ' + R(comm) + ' commission + ' + R(groc) + ' grocery.';
+    } else {
+      pay = 0; status = 'inactive';
+      reason = 'Paid ✓ &amp; qualified · no downline earnings this month.';
+    }
+    return { comm: comm, groc: groc, down: down, direct: direct, pay: pay, status: status, reason: reason };
+  }
+
+  function renderMembers() {
+    var tbody = $('memberTbody');
+    var sum = $('payoutSummary');
+    var bar = $('paybar');
+    if (!state.members.length) {
+      tbody.innerHTML = '<tr><td colspan="10" class="why">Press “Generate random members” to build the demo roster. 🎲</td></tr>';
+      sum.innerHTML = '';
+      bar.style.display = 'none';
+      return;
+    }
+
+    var rows = state.members.map(function (m) {
+      return { m: m, c: computeMember(m) };
+    });
+    var order = { pay: 0, inactive: 1, unqualified: 2, held: 3 };
+    rows.sort(function (a, b) {
+      if (a.c.status !== b.c.status) return order[a.c.status] - order[b.c.status];
+      return b.c.pay - a.c.pay;
+    });
+
+    var html = '', totalPay = 0, heldAmt = 0, unqualAmt = 0, p55Pay = 0, p1010Pay = 0;
+    rows.forEach(function (r) {
+      var c = r.c;
+      totalPay += c.pay;
+      if (c.status === 'held') heldAmt += c.comm + c.groc;
+      if (c.status === 'unqualified') unqualAmt += c.comm + c.groc;
+      if (c.status === 'pay') {
+        if (r.m.plan === '5×5') p55Pay += c.pay; else p1010Pay += c.pay;
+      }
+      var paidChip = r.m.paid
+        ? '<span class="paid-dot yes">✓</span>'
+        : '<span class="paid-dot no">✗</span>';
+      var planChip = '<span class="plan-chip ' + (r.m.plan === '5×5' ? 'p55' : 'p1010') + '">' + r.m.plan + '</span>';
+      var statusLabel = c.status === 'pay' ? 'Pay' : c.status === 'held' ? 'Held' : c.status === 'unqualified' ? 'Unqualified' : 'Inactive';
+      html +=
+        '<tr>' +
+        '<td>' + planChip + '</td>' +
+        '<td><b>' + r.m.name + '</b></td>' +
+        '<td>' + paidChip + '</td>' +
+        '<td>' + num(c.direct) + '</td>' +
+        '<td>' + num(c.down) + '</td>' +
+        '<td class="num-comm">' + R(c.comm) + '</td>' +
+        '<td class="num-groc">' + R(c.groc) + '</td>' +
+        '<td>' + (c.pay > 0 ? '<span class="tpay">' + R(c.pay) + '</span>' : '<span style="color:var(--muted)">—</span>') + '</td>' +
+        '<td><span class="status-chip ' + c.status + '">' + statusLabel + '</span></td>' +
+        '<td class="why">' + c.reason + '</td>' +
+        '</tr>';
+    });
+    tbody.innerHTML = html;
+
+    var paidCount = state.members.filter(function (m) { return m.paid; }).length;
+    var unpaid = state.members.length - paidCount;
+    var p55 = state.members.filter(function (m) { return m.plan === '5×5'; }).length;
+    var p1010 = state.members.length - p55;
+    var pct = state.members.length ? (paidCount / state.members.length) * 100 : 0;
+    sum.innerHTML =
+      '<div class="pstat"><span>Members</span><b>' + state.members.length + '</b></div>' +
+      '<div class="pstat"><span>5×5 plan</span><b>' + p55 + '</b></div>' +
+      '<div class="pstat"><span>10×10 plan</span><b>' + p1010 + '</b></div>' +
+      '<div class="pstat"><span>Paid this month</span><b class="g">' + paidCount + '</b></div>' +
+      '<div class="pstat"><span>Unpaid</span><b class="r">' + unpaid + '</b></div>' +
+      '<div class="pstat"><span>5×5 payout · month</span><b class="v">' + R(p55Pay) + '</b></div>' +
+      '<div class="pstat"><span>10×10 payout · month</span><b class="a">' + R(p1010Pay) + '</b></div>' +
+      '<div class="pstat"><span>Paying out · month</span><b class="g">' + R(totalPay) + '</b></div>' +
+      '<div class="pstat"><span>Not paid out · month</span><b class="r">' + R(heldAmt + unqualAmt) + '</b></div>';
+    bar.style.display = 'flex';
+    $('paybarFill').style.width = pct + '%';
+  }
+
+  /* ================================================================
+     EVENTS
+     ================================================================ */
+  function setDefaults() {
+    state.width = 5;
+    state.depth = 5;
+    state.deposit = 350;
+    state.people = [];
+    state.comm = [20, 10, 5, 3, 4];
+    state.grocBase = [100, 50, 20, 15, 0];
+    state.autoGrocery = true;
+    $('autoGrocery').checked = true;
+  }
+
+  function applyPreset(w, d) {
+    setDefaults();
+    state.width = w;
+    state.depth = d;
+    syncSliders();
+    buildRateEditor();
+    render();
+  }
+
+  function syncSliders() {
+    $('slWidth').value = state.width;
+    $('slDepth').value = state.depth;
+    $('slDeposit').value = state.deposit;
+  }
+
+  $('slWidth').addEventListener('input', function () {
+    state.width = parseInt(this.value, 10);
+    // Live preview: rebuild the ideal matrix while dragging — but never wipe
+    // custom people mid-drag; the change handler below asks first.
+    if (!anyCustomPeople()) state.people = [];
+    render();
+  });
+  $('slWidth').addEventListener('change', function () {
+    if (anyCustomPeople()) {
+      if (window.confirm("You have custom people counts. Reset them to the new width's defaults (width^level)?\n\nClick OK to reset, Cancel to keep your custom numbers.")) {
+        state.people = [];
+        render();
+      }
+    }  });
+
+  $('slDepth').addEventListener('input', function () {
+    state.depth = parseInt(this.value, 10);
+    buildRateEditor();
+    render();
+  });
+  $('slDeposit').addEventListener('input', function () {
+    state.deposit = parseInt(this.value, 10);
+    render();
+  });
+
+  $('autoGrocery').addEventListener('change', function () {
+    state.autoGrocery = this.checked;
+    render();   // ensureRates() recomputes grocery from the base when auto is on
+  });
+
+  $('btnResetRates').addEventListener('click', function () {
+    state.comm = [20, 10, 5, 3, 4];
+    state.grocBase = [100, 50, 20, 15, 0];
+    state.groc = state.grocBase.slice(0, state.depth);
+    state.autoGrocery = true;
+    $('autoGrocery').checked = true;
+    render();
+  });
+
+  $('btnResetPeople').addEventListener('click', function () {
+    state.people = [];
+    render();
+  });
+
+  $('btnGen').addEventListener('click', generateMembers);
+  $('slMembers').addEventListener('input', function () {
+    state.memberCount = parseInt(this.value, 10);
+    $('membersCount').textContent = state.memberCount;
+    generateMembers();
+  });
+
+  $('collectMethod').addEventListener('change', function () {
+    state.bank.collectMethod = this.value;
+    state.bank.collectFee = collectFeeFor(this.value, state.deposit);
+    render();
+  });
+  $('payoutMethod').addEventListener('change', function () {
+    state.bank.payoutMethod = this.value;
+    state.bank.payoutFee = payoutFeeFor(this.value);
+    render();
+  });
+  $('collectFee').addEventListener('change', function () {
+    state.bank.collectFee = Math.max(0, isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value));
+    render();
+  });
+  $('payoutFee').addEventListener('change', function () {
+    state.bank.payoutFee = Math.max(0, isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value));
+    render();
+  });
+  $('acctFee').addEventListener('change', function () {
+    state.bank.accountFee = Math.max(0, isNaN(parseFloat(this.value)) ? 0 : parseFloat(this.value));
+    render();
+  });
+
+  $('preset55').addEventListener('click', function () { applyPreset(5, 5); });
+  $('preset1010').addEventListener('click', function () { applyPreset(10, 5); });
+  $('btnReset').addEventListener('click', function () {
+    applyPreset(5, 5);
+    $('preset55').classList.add('active');
+    $('preset1010').classList.remove('active');
+  });
+  $('btnPrint').addEventListener('click', function () { window.print(); });
+
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      if (c.id === 'preset55' || c.id === 'preset1010') {
+        document.querySelectorAll('.chip').forEach(function (x) {
+          if (x.id === 'preset55' || x.id === 'preset1010') x.classList.remove('active');
+        });
+        c.classList.add('active');
+      }
+    });
+  });
+
+  /* ================================================================
+     INIT
+     ================================================================ */
+  buildRateEditor();
+  syncSliders();
+  render();
+  generateMembers();   // populate the demo roster straight away
+})();
+</script>
+</body>
+</html>
